@@ -1,10 +1,9 @@
-# SembakoSmart — Private Production Client Repository (Toko Sembako Berkah Jaya)
+# SembakoSmart — Toko Sembako Berkah Jaya
 
-> **PRIVATE CLIENT REPOSITORY** — Dedicated production codebase for **Mas Syarif — Toko Sembako Berkah Jaya** (Cikarang Selatan, Indonesia).  
-> **All live store data** (Owner & Cashier accounts, Gmail staff approvals, product prices, inventory stock, sales, and revenue) is stored **100% privately in Neon Cloud PostgreSQL & Vercel Environment Variables** and is **never committed to Git**.
+Production Point of Sale (POS), inventory tracking, stock forecasting, and multi-device retail management system for **Mas Syarif — Toko Sembako Berkah Jaya** (Cikarang Selatan, Indonesia).
 
-**Private Client Store Portal:** [https://sembako-smart.vercel.app](https://sembako-smart.vercel.app)  
-**Isolated Public Sandbox Demo (Zero DB Connection):** [https://sembako-smart.vercel.app/demo](https://sembako-smart.vercel.app/demo)
+- **Store Production Portal:** [https://sembako-smart.vercel.app](https://sembako-smart.vercel.app)
+- **Data Privacy:** All live store data (Owner `admin` account, confirmed Cashier Gmail accounts, product pricing, stock, and sales) is stored privately in **Neon Cloud PostgreSQL** and **Vercel Environment Variables** — never committed to Git.
 
 ---
 
