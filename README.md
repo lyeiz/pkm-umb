@@ -1,9 +1,10 @@
-# SembakoSmart — POS & Inventory Management System
+# SembakoSmart — Private Production Client Repository (Toko Sembako Berkah Jaya)
 
-**SembakoSmart** is a full-stack Point of Sale (POS), inventory tracking, restock prediction, and sales analytics application built for **Toko Sembako Berkah Jaya** (Cikarang Selatan, Indonesia). Designed with a **Dual-UI Mobile-First & Desktop** strategy, the platform helps grocery retail owners transition from manual ledger bookkeeping to accurate, real-time digital operations across desktop browsers and Android mobile devices.
+> **PRIVATE CLIENT REPOSITORY** — Dedicated production codebase for **Mas Syarif — Toko Sembako Berkah Jaya** (Cikarang Selatan, Indonesia).  
+> **All live store data** (Owner & Cashier accounts, Gmail staff approvals, product prices, inventory stock, sales, and revenue) is stored **100% privately in Neon Cloud PostgreSQL & Vercel Environment Variables** and is **never committed to Git**.
 
-**Public Interactive Demo (No Login Required — 100% Isolated Sandbox):** [https://sembako-smart.vercel.app/demo](https://sembako-smart.vercel.app/demo)  
-**Private Client Store Portal (Owner & Staff Login Only):** [https://sembako-smart.vercel.app](https://sembako-smart.vercel.app)
+**Private Client Store Portal:** [https://sembako-smart.vercel.app](https://sembako-smart.vercel.app)  
+**Isolated Public Sandbox Demo (Zero DB Connection):** [https://sembako-smart.vercel.app/demo](https://sembako-smart.vercel.app/demo)
 
 ---
 
