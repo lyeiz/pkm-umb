@@ -12,12 +12,31 @@ interface DemoProduct {
   name: string;
   sku: string;
   barcode: string | null;
+  orderDate: string;
+  expiryDate: string | null;
   buyPrice: number;
   sellPrice: number;
   stock: number;
   minStock: number;
   categoryId: string;
   category: DemoCategory;
+  createdAt: string;
+}
+
+interface DemoReportLog {
+  id: string;
+  type: "END_OF_DAY" | "BY_REQUEST";
+  reportNumber: number | null;
+  reportDate: string;
+  periodStart: string | null;
+  periodEnd: string | null;
+  totalRevenue: number;
+  totalTrx: number;
+  totalItemsSold: number;
+  generatedById: string;
+  generatedBy: { id: string; name: string; role: DemoRole };
+  requestedBy: string | null;
+  notes: string | null;
   createdAt: string;
 }
 
@@ -88,6 +107,7 @@ interface DemoStoreState {
   sales: DemoSale[];
   purchases: DemoPurchase[];
   movements: DemoMovement[];
+  reportLogs: DemoReportLog[];
   permissions: {
     enabled: boolean;
     perms: Record<string, boolean>;
@@ -119,21 +139,21 @@ function createInitialState(initialRole: DemoRole = "ADMIN"): DemoStoreState {
   const catBy = (id: string) => categories.find((c) => c.id === id) || categories[0];
 
   const products: DemoProduct[] = [
-    { id: "p1", name: "Gula Merah /bal 10 kg", sku: "GUL-001", barcode: null, buyPrice: 160000, sellPrice: 175000, stock: 8, minStock: 3, categoryId: "c2", category: catBy("c2"), createdAt: daysAgoIso(20) },
-    { id: "p2", name: "Gula putih GMP 50kg", sku: "GUL-002", barcode: null, buyPrice: 890000, sellPrice: 925000, stock: 2, minStock: 3, categoryId: "c2", category: catBy("c2"), createdAt: daysAgoIso(20) },
-    { id: "p3", name: "Kerupuk Sari Udang/ball", sku: "MKN-001", barcode: null, buyPrice: 77000, sellPrice: 85000, stock: 6, minStock: 3, categoryId: "c8", category: catBy("c8"), createdAt: daysAgoIso(19) },
-    { id: "p4", name: "Lencana Merah 25kg", sku: "TPG-001", barcode: null, buyPrice: 209000, sellPrice: 225000, stock: 5, minStock: 3, categoryId: "c4", category: catBy("c4"), createdAt: daysAgoIso(19) },
-    { id: "p5", name: "Minyak 1 liter", sku: "MYK-001", barcode: null, buyPrice: 213000, sellPrice: 228000, stock: 4, minStock: 5, categoryId: "c3", category: catBy("c3"), createdAt: daysAgoIso(18) },
-    { id: "p6", name: "Minyak curah", sku: "MYK-002", barcode: null, buyPrice: 307000, sellPrice: 325000, stock: 3, minStock: 3, categoryId: "c3", category: catBy("c3"), createdAt: daysAgoIso(18) },
-    { id: "p7", name: "Sagu gunung 25 kg", sku: "TPG-002", barcode: null, buyPrice: 355000, sellPrice: 375000, stock: 4, minStock: 2, categoryId: "c4", category: catBy("c4"), createdAt: daysAgoIso(17) },
-    { id: "p8", name: "Segitiga Biru 25kg", sku: "TPG-003", barcode: null, buyPrice: 228000, sellPrice: 245000, stock: 7, minStock: 3, categoryId: "c4", category: catBy("c4"), createdAt: daysAgoIso(17) },
-    { id: "p9", name: "Telur 15_Kg", sku: "TLR-001", barcode: null, buyPrice: 375000, sellPrice: 405000, stock: 3, minStock: 5, categoryId: "c5", category: catBy("c5"), createdAt: daysAgoIso(16) },
-    { id: "p10", name: "Tepung Beras/dus", sku: "TPG-004", barcode: null, buyPrice: 180000, sellPrice: 195000, stock: 5, minStock: 3, categoryId: "c4", category: catBy("c4"), createdAt: daysAgoIso(16) },
-    { id: "p11", name: "Vit 1500 ml", sku: "MNM-001", barcode: null, buyPrice: 40000, sellPrice: 46000, stock: 12, minStock: 5, categoryId: "c6", category: catBy("c6"), createdAt: daysAgoIso(15) },
-    { id: "p12", name: "Air isi ulang", sku: "MNM-002", barcode: null, buyPrice: 5000, sellPrice: 7000, stock: 24, minStock: 10, categoryId: "c6", category: catBy("c6"), createdAt: daysAgoIso(15) },
-    { id: "p13", name: "Gas LPG 3kg", sku: "GAS-001", barcode: null, buyPrice: 22000, sellPrice: 25000, stock: 9, minStock: 10, categoryId: "c9", category: catBy("c9"), createdAt: daysAgoIso(14) },
-    { id: "p14", name: "Cuka Sendok/dus", sku: "BMB-001", barcode: null, buyPrice: 73000, sellPrice: 82000, stock: 5, minStock: 3, categoryId: "c7", category: catBy("c7"), createdAt: daysAgoIso(14) },
-    { id: "p15", name: "Pucuk Harum 330ml", sku: "MNM-003", barcode: null, buyPrice: 60000, sellPrice: 68000, stock: 11, minStock: 5, categoryId: "c6", category: catBy("c6"), createdAt: daysAgoIso(13) },
+    { id: "p1", name: "Gula Merah /bal 10 kg", sku: "GUL-001", barcode: null, orderDate: daysAgoIso(20), expiryDate: null, buyPrice: 160000, sellPrice: 175000, stock: 8, minStock: 3, categoryId: "c2", category: catBy("c2"), createdAt: daysAgoIso(20) },
+    { id: "p2", name: "Gula putih GMP 50kg", sku: "GUL-002", barcode: null, orderDate: daysAgoIso(20), expiryDate: null, buyPrice: 890000, sellPrice: 925000, stock: 2, minStock: 3, categoryId: "c2", category: catBy("c2"), createdAt: daysAgoIso(20) },
+    { id: "p3", name: "Kerupuk Sari Udang/ball", sku: "MKN-001", barcode: null, orderDate: daysAgoIso(19), expiryDate: null, buyPrice: 77000, sellPrice: 85000, stock: 6, minStock: 3, categoryId: "c8", category: catBy("c8"), createdAt: daysAgoIso(19) },
+    { id: "p4", name: "Lencana Merah 25kg", sku: "TPG-001", barcode: null, orderDate: daysAgoIso(19), expiryDate: null, buyPrice: 209000, sellPrice: 225000, stock: 5, minStock: 3, categoryId: "c4", category: catBy("c4"), createdAt: daysAgoIso(19) },
+    { id: "p5", name: "Minyak 1 liter", sku: "MYK-001", barcode: null, orderDate: daysAgoIso(18), expiryDate: null, buyPrice: 213000, sellPrice: 228000, stock: 4, minStock: 5, categoryId: "c3", category: catBy("c3"), createdAt: daysAgoIso(18) },
+    { id: "p6", name: "Minyak curah", sku: "MYK-002", barcode: null, orderDate: daysAgoIso(18), expiryDate: null, buyPrice: 307000, sellPrice: 325000, stock: 3, minStock: 3, categoryId: "c3", category: catBy("c3"), createdAt: daysAgoIso(18) },
+    { id: "p7", name: "Sagu gunung 25 kg", sku: "TPG-002", barcode: null, orderDate: daysAgoIso(17), expiryDate: null, buyPrice: 355000, sellPrice: 375000, stock: 4, minStock: 2, categoryId: "c4", category: catBy("c4"), createdAt: daysAgoIso(17) },
+    { id: "p8", name: "Segitiga Biru 25kg", sku: "TPG-003", barcode: null, orderDate: daysAgoIso(17), expiryDate: null, buyPrice: 228000, sellPrice: 245000, stock: 7, minStock: 3, categoryId: "c4", category: catBy("c4"), createdAt: daysAgoIso(17) },
+    { id: "p9", name: "Telur 15_Kg", sku: "TLR-001", barcode: null, orderDate: daysAgoIso(16), expiryDate: null, buyPrice: 375000, sellPrice: 405000, stock: 3, minStock: 5, categoryId: "c5", category: catBy("c5"), createdAt: daysAgoIso(16) },
+    { id: "p10", name: "Tepung Beras/dus", sku: "TPG-004", barcode: null, orderDate: daysAgoIso(16), expiryDate: null, buyPrice: 180000, sellPrice: 195000, stock: 5, minStock: 3, categoryId: "c4", category: catBy("c4"), createdAt: daysAgoIso(16) },
+    { id: "p11", name: "Vit 1500 ml", sku: "MNM-001", barcode: null, orderDate: daysAgoIso(15), expiryDate: null, buyPrice: 40000, sellPrice: 46000, stock: 12, minStock: 5, categoryId: "c6", category: catBy("c6"), createdAt: daysAgoIso(15) },
+    { id: "p12", name: "Air isi ulang", sku: "MNM-002", barcode: null, orderDate: daysAgoIso(15), expiryDate: null, buyPrice: 5000, sellPrice: 7000, stock: 24, minStock: 10, categoryId: "c6", category: catBy("c6"), createdAt: daysAgoIso(15) },
+    { id: "p13", name: "Gas LPG 3kg", sku: "GAS-001", barcode: null, orderDate: daysAgoIso(14), expiryDate: null, buyPrice: 22000, sellPrice: 25000, stock: 9, minStock: 10, categoryId: "c9", category: catBy("c9"), createdAt: daysAgoIso(14) },
+    { id: "p14", name: "Cuka Sendok/dus", sku: "BMB-001", barcode: null, orderDate: daysAgoIso(14), expiryDate: null, buyPrice: 73000, sellPrice: 82000, stock: 5, minStock: 3, categoryId: "c7", category: catBy("c7"), createdAt: daysAgoIso(14) },
+    { id: "p15", name: "Pucuk Harum 330ml", sku: "MNM-003", barcode: null, orderDate: daysAgoIso(13), expiryDate: null, buyPrice: 60000, sellPrice: 68000, stock: 11, minStock: 5, categoryId: "c6", category: catBy("c6"), createdAt: daysAgoIso(13) },
   ];
 
   const users: DemoUser[] = [
@@ -254,6 +274,24 @@ function createInitialState(initialRole: DemoRole = "ADMIN"): DemoStoreState {
     sales,
     purchases,
     movements,
+    reportLogs: [
+      {
+        id: "rl_demo_1",
+        type: "END_OF_DAY",
+        reportNumber: null,
+        reportDate: daysAgoIso(1, 0),
+        periodStart: daysAgoIso(1, 8),
+        periodEnd: daysAgoIso(1, 0),
+        totalRevenue: 1170000,
+        totalTrx: 1,
+        totalItemsSold: 2,
+        generatedById: "u_kasir",
+        generatedBy: { id: "u_kasir", name: "Kasir Berkah Jaya (Demo)", role: "KASIR" },
+        requestedBy: null,
+        notes: "Tutup hari otomatis (Demo)",
+        createdAt: daysAgoIso(1, 0),
+      },
+    ],
     permissions: {
       enabled: true,
       perms: {
@@ -431,6 +469,8 @@ async function handleDemoApi(urlStr: string, init?: RequestInit): Promise<Respon
         name: String(body.name || "Produk Demo"),
         sku: String(body.sku || `DM-${Math.floor(100 + Math.random() * 899)}`),
         barcode: body.barcode ? String(body.barcode) : null,
+        orderDate: body.orderDate ? new Date(String(body.orderDate)).toISOString() : new Date().toISOString(),
+        expiryDate: body.expiryDate ? new Date(String(body.expiryDate)).toISOString() : null,
         buyPrice: Number(body.buyPrice) || 0,
         sellPrice: Number(body.sellPrice) || 0,
         stock: Number(body.stock) || 0,
@@ -459,6 +499,8 @@ async function handleDemoApi(urlStr: string, init?: RequestInit): Promise<Respon
         ...(body.name !== undefined ? { name: String(body.name) } : {}),
         ...(body.sku !== undefined ? { sku: String(body.sku) } : {}),
         ...(body.barcode !== undefined ? { barcode: body.barcode ? String(body.barcode) : null } : {}),
+        ...(body.orderDate !== undefined ? { orderDate: body.orderDate ? new Date(String(body.orderDate)).toISOString() : prev.orderDate } : {}),
+        ...(body.expiryDate !== undefined ? { expiryDate: body.expiryDate ? new Date(String(body.expiryDate)).toISOString() : null } : {}),
         ...(body.buyPrice !== undefined ? { buyPrice: Number(body.buyPrice) } : {}),
         ...(body.sellPrice !== undefined ? { sellPrice: Number(body.sellPrice) } : {}),
         ...(body.stock !== undefined ? { stock: Number(body.stock) } : {}),
@@ -697,6 +739,60 @@ async function handleDemoApi(urlStr: string, init?: RequestInit): Promise<Respon
       return true;
     });
     return jsonResponse(filtered);
+  }
+
+  // 10b. /api/reports/audit
+  if (pathname === "/api/reports/audit") {
+    const actor = getCurrentDemoUser();
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const todayRequestCount = state.reportLogs.filter(
+      (r) => r.type === "BY_REQUEST" && r.createdAt.slice(0, 10) === todayKey
+    ).length;
+
+    if (method === "GET") {
+      return jsonResponse({
+        logs: state.reportLogs,
+        todayRequestCount,
+        nextRequestNumber: todayRequestCount + 1,
+        currentUser: { id: actor.id, name: actor.name, role: actor.role },
+      });
+    }
+    if (method === "POST") {
+      const rawType = String(body.type || "").toUpperCase();
+      if (rawType !== "END_OF_DAY" && rawType !== "BY_REQUEST") {
+        return jsonResponse({ error: "Jenis laporan tidak valid" }, 400);
+      }
+      const requestedBy = typeof body.requestedBy === "string" ? body.requestedBy.trim() : "";
+      if (rawType === "BY_REQUEST" && !requestedBy) {
+        return jsonResponse({ error: "Field 'Request oleh' wajib diisi" }, 400);
+      }
+      const nowIso = new Date().toISOString();
+      const matchingSales =
+        rawType === "END_OF_DAY"
+          ? state.sales.filter((s) => s.createdAt.slice(0, 10) === todayKey)
+          : state.sales;
+      const created: DemoReportLog = {
+        id: `rl_${Date.now()}`,
+        type: rawType as "END_OF_DAY" | "BY_REQUEST",
+        reportNumber: rawType === "BY_REQUEST" ? todayRequestCount + 1 : null,
+        reportDate: nowIso,
+        periodStart: body.startDate ? String(body.startDate) : null,
+        periodEnd: body.endDate ? String(body.endDate) : null,
+        totalRevenue: matchingSales.reduce((acc, s) => acc + s.totalAmount, 0),
+        totalTrx: matchingSales.length,
+        totalItemsSold: matchingSales.reduce(
+          (acc, s) => acc + s.items.reduce((a, i) => a + i.quantity, 0),
+          0
+        ),
+        generatedById: actor.id,
+        generatedBy: { id: actor.id, name: actor.name, role: actor.role },
+        requestedBy: rawType === "BY_REQUEST" ? requestedBy : null,
+        notes: typeof body.notes === "string" && body.notes.trim() ? body.notes.trim() : null,
+        createdAt: nowIso,
+      };
+      state.reportLogs = [created, ...state.reportLogs];
+      return jsonResponse(created, 201);
+    }
   }
 
   // 11. /api/users

@@ -11,6 +11,10 @@ import {
   Printer,
   MessageCircle,
   X,
+  FileCheck2,
+  ClipboardList,
+  Lock,
+  Clock,
 } from "lucide-react";
 import { buildWhatsAppReceiptUrl, formatRupiah } from "@/lib/format";
 
@@ -34,6 +38,32 @@ interface SaleRecord {
   items: SaleItemRecord[];
 }
 
+interface ReportAuditRecord {
+  id: string;
+  type: "END_OF_DAY" | "BY_REQUEST";
+  reportNumber: number | null;
+  reportDate: string;
+  periodStart: string | null;
+  periodEnd: string | null;
+  totalRevenue: number;
+  totalTrx: number;
+  totalItemsSold: number;
+  generatedBy: {
+    id: string;
+    name: string;
+    role: string;
+  };
+  requestedBy: string | null;
+  notes: string | null;
+  createdAt: string;
+}
+
+interface CurrentOperator {
+  id: string;
+  name: string;
+  role: string;
+}
+
 export default function LaporanPage() {
   const [sales, setSales] = useState<SaleRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -42,6 +72,46 @@ export default function LaporanPage() {
   const [endDate, setEndDate] = useState("");
   const [methodFilter, setMethodFilter] = useState<"ALL" | "CASH" | "QRIS" | "DEBIT">("ALL");
   const [selectedSale, setSelectedSale] = useState<SaleRecord | null>(null);
+
+  // Audit Trail & Reporting Resmi (Akhir Hari & By Request)
+  const [auditLogs, setAuditLogs] = useState<ReportAuditRecord[]>([]);
+  const [nextRequestNumber, setNextRequestNumber] = useState(1);
+  const [currentOperator, setCurrentOperator] = useState<CurrentOperator | null>(null);
+  const [reportModalType, setReportModalType] = useState<"END_OF_DAY" | "BY_REQUEST" | null>(null);
+  const [requestedByInput, setRequestedByInput] = useState("");
+  const [reportNotesInput, setReportNotesInput] = useState("");
+  const [submittingReport, setSubmittingReport] = useState(false);
+  const [reportError, setReportError] = useState("");
+  const [toast, setToast] = useState("");
+  const [auditRefreshKey, setAuditRefreshKey] = useState(0);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(""), 4000);
+  };
+
+  useEffect(() => {
+    let active = true;
+    async function loadAuditTrail() {
+      try {
+        const res = await fetch("/api/reports/audit", { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!active) return;
+        if (Array.isArray(json.logs)) setAuditLogs(json.logs);
+        if (typeof json.nextRequestNumber === "number") {
+          setNextRequestNumber(json.nextRequestNumber);
+        }
+        if (json.currentUser) setCurrentOperator(json.currentUser);
+      } catch (err) {
+        console.error("Gagal memuat audit trail laporan:", err);
+      }
+    }
+    loadAuditTrail();
+    return () => {
+      active = false;
+    };
+  }, [auditRefreshKey]);
 
   useEffect(() => {
     let active = true;
@@ -162,6 +232,96 @@ export default function LaporanPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handleSubmitOfficialReport = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reportModalType) return;
+    setReportError("");
+
+    if (reportModalType === "BY_REQUEST" && !requestedByInput.trim()) {
+      setReportError("Nama pihak yang meminta (Request oleh) wajib diisi.");
+      return;
+    }
+
+    setSubmittingReport(true);
+    try {
+      const res = await fetch("/api/reports/audit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: reportModalType,
+          requestedBy:
+            reportModalType === "BY_REQUEST" ? requestedByInput.trim() : undefined,
+          startDate: reportModalType === "BY_REQUEST" && startDate ? startDate : undefined,
+          endDate: reportModalType === "BY_REQUEST" && endDate ? endDate : undefined,
+          notes: reportNotesInput.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setReportError(data.error || "Gagal membuat laporan resmi.");
+        return;
+      }
+
+      setReportModalType(null);
+      setRequestedByInput("");
+      setReportNotesInput("");
+      setAuditRefreshKey((k) => k + 1);
+      showToast(
+        reportModalType === "END_OF_DAY"
+          ? "Laporan Akhir Hari berhasil distempel dan dicatat."
+          : `Laporan By Request (Laporan ke-${data.reportNumber}) berhasil dicatat.`
+      );
+    } catch {
+      setReportError("Terjadi kesalahan jaringan saat menyimpan laporan.");
+    } finally {
+      setSubmittingReport(false);
+    }
+  };
+
+  const handleExportStampedCSV = (log: ReportAuditRecord) => {
+    const stampedTime = new Date(log.reportDate).toLocaleString("id-ID", {
+      dateStyle: "long",
+      timeStyle: "medium",
+    });
+    const labelType =
+      log.type === "END_OF_DAY"
+        ? "Laporan Akhir Hari (End-of-Day)"
+        : `Laporan By Request (Laporan ke-${log.reportNumber ?? 1})`;
+
+    const metadataRows = [
+      ["Jenis Laporan", labelType],
+      ["Tanggal & Jam Stempel", stampedTime],
+      ["Oleh (Operator / Kasir)", log.generatedBy?.name || "Operator"],
+      ...(log.type === "BY_REQUEST"
+        ? [["Request Oleh", log.requestedBy || "-"]]
+        : []),
+      ["Total Pendapatan (Rp)", String(log.totalRevenue)],
+      ["Total Transaksi", String(log.totalTrx)],
+      ["Total Item Terjual", String(log.totalItemsSold)],
+      ...(log.notes ? [["Catatan", log.notes]] : []),
+    ];
+
+    const csv =
+      "\uFEFF" +
+      metadataRows
+        .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+        .join("\n");
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const prefix =
+      log.type === "END_OF_DAY"
+        ? "Laporan_AkhirHari"
+        : `Laporan_ByRequest_Ke${log.reportNumber ?? 1}`;
+    link.download = `${prefix}_${new Date(log.reportDate).toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -177,15 +337,49 @@ export default function LaporanPage() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCSV}
-          disabled={filteredSales.length === 0}
-          className="h-11 px-5 rounded-xl bg-[#16845B] hover:bg-[#116E4B] disabled:opacity-40 text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition self-start sm:self-auto"
-        >
-          <Download size={16} /> Ekspor laporan
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => {
+              setReportError("");
+              setReportNotesInput("");
+              setReportModalType("END_OF_DAY");
+            }}
+            className="h-11 px-4 rounded-xl border border-[#16845B] bg-white hover:bg-[#E8F7EF] text-[#16845B] text-xs font-bold inline-flex items-center justify-center gap-2 transition"
+          >
+            <FileCheck2 size={16} /> Tutup Hari (Akhir Hari)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setReportError("");
+              setRequestedByInput("");
+              setReportNotesInput("");
+              setReportModalType("BY_REQUEST");
+            }}
+            className="h-11 px-4 rounded-xl border border-[#E8EDF3] bg-white hover:bg-[#F6F8FB] text-[#182230] text-xs font-bold inline-flex items-center justify-center gap-2 transition"
+          >
+            <ClipboardList size={16} /> Laporan By Request
+          </button>
+
+          <button
+            type="button"
+            onClick={handleExportCSV}
+            disabled={filteredSales.length === 0}
+            className="h-11 px-5 rounded-xl bg-[#16845B] hover:bg-[#116E4B] disabled:opacity-40 text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition"
+          >
+            <Download size={16} /> Ekspor laporan
+          </button>
+        </div>
       </div>
+
+      {toast && (
+        <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-[#E8F7EF] border border-[#16845B]/20 text-xs font-bold text-[#16845B]">
+          <CheckCircle2 size={16} />
+          <span>{toast}</span>
+        </div>
+      )}
 
       {/* 3 KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -219,7 +413,7 @@ export default function LaporanPage() {
             {loading ? "..." : filteredSales.length}
           </div>
           <p className="mt-1.5 text-xs font-medium text-[#778397]">
-            Tersimpan di database
+            Transaksi pada periode
           </p>
         </div>
 
@@ -371,6 +565,218 @@ export default function LaporanPage() {
           </table>
         </div>
       </div>
+
+      {/* Riwayat Laporan Resmi & Audit Trail */}
+      <div className="bg-white rounded-2xl border border-[#E8EDF3] shadow-2xs overflow-hidden">
+        <div className="px-6 py-5 border-b border-[#E8EDF3] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h2 className="text-[15px] font-bold text-[#182230]">
+              Riwayat Laporan Resmi &amp; Audit Trail
+            </h2>
+            <p className="text-xs text-[#778397] mt-0.5">
+              Stempel otomatis tanggal, jam, urutan laporan ke-n, pembuat (sesi), dan pihak peminta.
+            </p>
+          </div>
+          <span className="text-xs font-semibold text-[#16845B] bg-[#E8F7EF] px-3 py-1.5 rounded-full self-start sm:self-auto">
+            By Request hari ini: {Math.max(0, nextRequestNumber - 1)} laporan
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="border-b border-[#E8EDF3] text-[11px] font-bold tracking-wider text-[#9AA4B2] uppercase">
+                <th className="px-6 py-3.5">Jenis &amp; Nomor</th>
+                <th className="px-6 py-3.5">Stempel Tanggal &amp; Jam</th>
+                <th className="px-6 py-3.5">Oleh (Otomatis)</th>
+                <th className="px-6 py-3.5">Request Oleh</th>
+                <th className="px-6 py-3.5">Ringkasan</th>
+                <th className="px-6 py-3.5 text-right">Unduh</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#F0F3F7] text-[13px]">
+              {auditLogs.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-6 py-10 text-center text-[#778397]">
+                    Belum ada laporan resmi yang dicatat. Gunakan tombol{" "}
+                    <strong>Tutup Hari (Akhir Hari)</strong> atau{" "}
+                    <strong>Laporan By Request</strong> di atas.
+                  </td>
+                </tr>
+              ) : (
+                auditLogs.map((log) => (
+                  <tr key={log.id} className="hover:bg-[#FAFBFD] transition">
+                    <td className="px-6 py-4">
+                      {log.type === "END_OF_DAY" ? (
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E8F7EF] text-[#16845B] text-[11px] font-bold">
+                          Akhir Hari
+                        </span>
+                      ) : (
+                        <div className="flex flex-col gap-0.5">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#EAF1FF] text-[#477CCE] text-[11px] font-bold w-fit">
+                            By Request • Laporan ke-{log.reportNumber ?? 1}
+                          </span>
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4 text-xs text-[#182230] font-medium">
+                      {new Date(log.reportDate).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "medium",
+                      })}
+                    </td>
+                    <td className="px-6 py-4 font-semibold text-[#182230]">
+                      {log.generatedBy?.name || "Operator"}
+                    </td>
+                    <td className="px-6 py-4 text-[#4B5563]">
+                      {log.type === "BY_REQUEST" ? log.requestedBy || "-" : "—"}
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="font-bold text-[#182230]">
+                        {formatRupiah(log.totalRevenue)}
+                      </div>
+                      <div className="text-[11px] text-[#778397]">
+                        {log.totalTrx} trx • {log.totalItemsSold} item
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleExportStampedCSV(log)}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#16845B] hover:underline"
+                      >
+                        <Download size={14} /> CSV
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal Laporan Resmi (Akhir Hari / By Request) */}
+      {reportModalType && (
+        <div className="fixed inset-0 z-50 bg-[#182230]/45 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-[#E8EDF3]">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E8EDF3] mb-4">
+              <div>
+                <h3 className="text-base font-bold text-[#182230]">
+                  {reportModalType === "END_OF_DAY"
+                    ? "Buat Laporan Akhir Hari"
+                    : "Buat Laporan By Request"}
+                </h3>
+                <p className="text-xs text-[#778397]">
+                  {reportModalType === "END_OF_DAY"
+                    ? "Penutupan hari dengan stempel tanggal, jam, dan nama kasir otomatis."
+                    : `Otomatis tercatat sebagai Laporan ke-${nextRequestNumber} hari ini.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportModalType(null)}
+                className="p-1 text-[#778397] hover:text-[#182230]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {reportError && (
+              <div className="mb-4 px-3.5 py-2.5 rounded-xl bg-[#FEECEE] text-xs font-semibold text-[#D6453D]">
+                {reportError}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitOfficialReport} className="space-y-4">
+              <div className="rounded-xl bg-[#F8FAFC] border border-[#E8EDF3] p-3.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#778397] inline-flex items-center gap-1">
+                    <Clock size={13} /> Stempel Waktu
+                  </span>
+                  <span className="font-bold text-[#182230]">
+                    {new Date().toLocaleString("id-ID", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </span>
+                </div>
+                {reportModalType === "BY_REQUEST" && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#778397]">Nomor Laporan</span>
+                    <span className="font-bold text-[#477CCE]">
+                      Laporan ke-{nextRequestNumber}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="flex items-center justify-between text-xs font-bold text-[#182230] mb-1">
+                  <span>
+                    Oleh ({reportModalType === "END_OF_DAY" ? "Nama Kasir" : "Operator / Kasir"})
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#16845B] bg-[#E8F7EF] px-2 py-0.5 rounded-full">
+                    <Lock size={10} /> Otomatis dari sesi
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  readOnly
+                  value={currentOperator?.name || "Memuat sesi..."}
+                  className="w-full h-10 px-3 rounded-xl border border-[#E8EDF3] bg-[#F1F5F9] text-sm font-semibold text-[#475569] cursor-not-allowed"
+                />
+              </div>
+
+              {reportModalType === "BY_REQUEST" && (
+                <div>
+                  <label className="block text-xs font-bold text-[#182230] mb-1">
+                    Request Oleh *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={requestedByInput}
+                    onChange={(e) => setRequestedByInput(e.target.value)}
+                    placeholder="Contoh: Mas Syarif (Pemilik) / Auditor"
+                    className="w-full h-10 px-3 rounded-xl border border-[#E8EDF3] bg-[#F8FAFC] text-sm focus:bg-white focus:border-[#16845B] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-[#182230] mb-1">
+                  Catatan (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={reportNotesInput}
+                  onChange={(e) => setReportNotesInput(e.target.value)}
+                  placeholder="Contoh: Tutup kasir shift sore / cek omzet harian"
+                  className="w-full h-10 px-3 rounded-xl border border-[#E8EDF3] bg-[#F8FAFC] text-sm focus:bg-white focus:border-[#16845B] focus:outline-none"
+                />
+              </div>
+
+              <div className="flex gap-2.5 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReportModalType(null)}
+                  className="flex-1 h-10 rounded-xl border border-[#E8EDF3] text-xs font-bold text-[#637083]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingReport}
+                  className="flex-1 h-10 rounded-xl bg-[#16845B] hover:bg-[#116E4B] disabled:opacity-50 text-white text-xs font-bold"
+                >
+                  {submittingReport ? "Menyimpan..." : "Stempel & Simpan"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Modal Detail Struk */}
       {selectedSale && (

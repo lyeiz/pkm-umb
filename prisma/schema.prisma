@@ -18,6 +18,11 @@ enum AccountStatus {
   SUSPENDED
 }
 
+enum ReportType {
+  END_OF_DAY
+  BY_REQUEST
+}
+
 model StoreProfile {
   id          String   @id @default(uuid())
   name        String
@@ -40,6 +45,7 @@ model User {
   sales          Sale[]
   purchases      Purchase[]
   stockMovements StockMovement[]
+  reportLogs     ReportLog[]
 }
 
 model Category {
@@ -53,8 +59,10 @@ model Category {
 model Product {
   id            String          @id @default(uuid())
   name          String
-  sku           String?         @unique
+  sku           String?
   barcode       String?         @unique
+  orderDate     DateTime        @default(now())
+  expiryDate    DateTime?
   buyPrice      Float
   sellPrice     Float
   stock         Int             @default(0)
@@ -67,6 +75,8 @@ model Product {
   saleItems      SaleItem[]
   purchaseItems  PurchaseItem[]
   stockMovements StockMovement[]
+
+  @@unique([sku, orderDate])
 }
 
 model Supplier {
@@ -135,6 +145,23 @@ model StockMovement {
   userId    String?
   user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
+}
+
+model ReportLog {
+  id             String     @id @default(uuid())
+  type           ReportType
+  reportNumber   Int?
+  reportDate     DateTime   @default(now())
+  periodStart    DateTime?
+  periodEnd      DateTime?
+  totalRevenue   Float
+  totalTrx       Int
+  totalItemsSold Int
+  generatedById  String
+  generatedBy    User       @relation(fields: [generatedById], references: [id], onDelete: Restrict)
+  requestedBy    String?
+  notes          String?
+  createdAt      DateTime   @default(now())
 }
 
 model AppSetting {

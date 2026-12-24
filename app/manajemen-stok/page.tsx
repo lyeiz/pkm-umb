@@ -18,6 +18,8 @@ interface ProductStock {
   id: string;
   name: string;
   sku?: string | null;
+  orderDate?: string | null;
+  expiryDate?: string | null;
   stock: number;
   minStock: number;
   category?: { name: string } | null;
@@ -242,7 +244,7 @@ export default function StockManagementPage() {
         <div className="bg-white p-5 rounded-2xl border border-[#E8EDF3] shadow-2xs">
           <div className="flex items-start justify-between">
             <span className="text-[11px] font-bold tracking-wider text-[#778397] uppercase">
-              Total Produk
+              Total Item
             </span>
             <div className="w-9 h-9 rounded-xl bg-[#EAF1FF] text-[#477CCE] flex items-center justify-center">
               <TrendingUp size={18} />
@@ -251,9 +253,6 @@ export default function StockManagementPage() {
           <div className="mt-3 text-2xl font-extrabold text-[#182230]">
             {loading ? "..." : products.length}
           </div>
-          <p className="mt-1.5 text-xs font-medium text-[#778397]">
-            Tersimpan di database
-          </p>
         </div>
 
         <div className="bg-white p-5 rounded-2xl border border-[#E8EDF3] shadow-2xs">
@@ -365,7 +364,17 @@ export default function StockManagementPage() {
                             <div className="w-9 h-9 rounded-xl bg-[#F1F5F9] text-[#475569] text-[11px] font-extrabold flex items-center justify-center shrink-0">
                               {getInitials(prod.name)}
                             </div>
-                            <span className="font-bold text-[#182230]">{prod.name}</span>
+                            <div>
+                              <span className="font-bold text-[#182230] block">{prod.name}</span>
+                              {(prod.sku || prod.orderDate) && (
+                                <span className="text-[11px] text-[#778397] font-mono">
+                                  {prod.sku || "-"}
+                                  {prod.orderDate
+                                    ? ` • Batch ${new Date(prod.orderDate).toLocaleDateString("id-ID")}`
+                                    : ""}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </td>
                         <td className="px-6 py-4 text-[#778397]">

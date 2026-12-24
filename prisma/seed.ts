@@ -114,20 +114,27 @@ async function main() {
     { name: "Pucuk Harum 330ml", sku: "MNM-003", buyPrice: 60000, sellPrice: 68000, minStock: 5, category: "Minuman" },
   ];
 
+  const defaultOrderDate = new Date();
+  defaultOrderDate.setHours(0, 0, 0, 0);
+
   for (const prod of rawCatalogProducts) {
-    await prisma.product.upsert({
+    const existing = await prisma.product.findFirst({
       where: { sku: prod.sku },
-      update: {},
-      create: {
-        name: prod.name,
-        sku: prod.sku,
-        buyPrice: prod.buyPrice,
-        sellPrice: prod.sellPrice,
-        stock: 0,
-        minStock: prod.minStock,
-        categoryId: categoryMap[prod.category],
-      },
     });
+    if (!existing) {
+      await prisma.product.create({
+        data: {
+          name: prod.name,
+          sku: prod.sku,
+          orderDate: defaultOrderDate,
+          buyPrice: prod.buyPrice,
+          sellPrice: prod.sellPrice,
+          stock: 0,
+          minStock: prod.minStock,
+          categoryId: categoryMap[prod.category],
+        },
+      });
+    }
   }
 
   console.log("Selesai! 15 master produk (stok 0), 9 kategori, supplier BANDAR TELUR, dan akun Pemilik/Kasir siap digunakan (0 omzet).");

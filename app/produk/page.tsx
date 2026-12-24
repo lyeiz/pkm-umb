@@ -28,12 +28,21 @@ interface Product {
   name: string;
   sku?: string | null;
   barcode?: string | null;
+  orderDate?: string | null;
+  expiryDate?: string | null;
   buyPrice: number;
   sellPrice: number;
   stock: number;
   minStock: number;
   categoryId: string;
   category?: Category;
+}
+
+function toDateInputValue(iso?: string | null): string {
+  if (!iso) return new Date().toISOString().slice(0, 10);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+  return d.toISOString().slice(0, 10);
 }
 
 const ITEMS_PER_PAGE = 10;
@@ -61,6 +70,8 @@ export default function ProductsPage() {
     name: "",
     sku: "",
     barcode: "",
+    orderDate: new Date().toISOString().slice(0, 10),
+    expiryDate: "",
     categoryId: "",
     buyPrice: "",
     sellPrice: "",
@@ -124,6 +135,8 @@ export default function ProductsPage() {
       name: "",
       sku: "",
       barcode: "",
+      orderDate: new Date().toISOString().slice(0, 10),
+      expiryDate: "",
       categoryId: categories[0]?.id || "",
       buyPrice: "",
       sellPrice: "",
@@ -140,6 +153,8 @@ export default function ProductsPage() {
       name: prod.name,
       sku: prod.sku || "",
       barcode: prod.barcode || "",
+      orderDate: toDateInputValue(prod.orderDate),
+      expiryDate: prod.expiryDate ? toDateInputValue(prod.expiryDate) : "",
       categoryId: prod.categoryId,
       buyPrice: String(prod.buyPrice),
       sellPrice: String(prod.sellPrice),
@@ -202,6 +217,8 @@ export default function ProductsPage() {
           name: formData.name.trim(),
           sku: formData.sku.trim() || null,
           barcode: formData.barcode.trim() || null,
+          orderDate: formData.orderDate || undefined,
+          expiryDate: formData.expiryDate || null,
           buyPrice,
           sellPrice,
           stock: Number(formData.stock) || 0,
@@ -363,7 +380,7 @@ export default function ProductsPage() {
             <thead>
               <tr className="border-b border-[#E8EDF3] text-[11px] font-bold tracking-wider text-[#9AA4B2] uppercase">
                 <th className="px-6 py-3.5">Produk</th>
-                <th className="px-6 py-3.5">SKU</th>
+                <th className="px-6 py-3.5">SKU &amp; Tgl Pesanan</th>
                 <th className="px-6 py-3.5">Kategori</th>
                 <th className="px-6 py-3.5">Harga Beli</th>
                 <th className="px-6 py-3.5">Harga Jual</th>
@@ -399,8 +416,20 @@ export default function ProductsPage() {
                           <span className="font-bold text-[#182230]">{prod.name}</span>
                         </div>
                       </td>
-                      <td className="px-6 py-4 font-mono text-xs text-[#778397]">
-                        {prod.sku || prod.barcode || "-"}
+                      <td className="px-6 py-4">
+                        <div className="font-mono text-xs text-[#182230] font-semibold">
+                          {prod.sku || prod.barcode || "-"}
+                        </div>
+                        {prod.orderDate && (
+                          <div className="text-[11px] text-[#778397]">
+                            Masuk: {new Date(prod.orderDate).toLocaleDateString("id-ID")}
+                          </div>
+                        )}
+                        {prod.expiryDate && (
+                          <div className="text-[11px] text-[#C27816]">
+                            Exp: {new Date(prod.expiryDate).toLocaleDateString("id-ID")}
+                          </div>
+                        )}
                       </td>
                       <td className="px-6 py-4 text-[#4B5563]">
                         {prod.category?.name || "Umum"}
@@ -581,6 +610,40 @@ export default function ProductsPage() {
                   />
                 </div>
               </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-[#182230] mb-1">
+                    Tgl Pesanan / Masuk *
+                  </label>
+                  <input
+                    type="date"
+                    required
+                    value={formData.orderDate}
+                    onChange={(e) =>
+                      setFormData({ ...formData, orderDate: e.target.value })
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-[#E8EDF3] bg-[#F8FAFC] text-sm focus:bg-white focus:border-[#16845B] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[#182230] mb-1">
+                    Tgl Kedaluwarsa (Opsional)
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.expiryDate}
+                    onChange={(e) =>
+                      setFormData({ ...formData, expiryDate: e.target.value })
+                    }
+                    className="w-full h-10 px-3 rounded-xl border border-[#E8EDF3] bg-[#F8FAFC] text-sm focus:bg-white focus:border-[#16845B] focus:outline-none"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-[#778397] -mt-1">
+                Composite key: <strong>SKU + Tgl Pesanan</strong>. SKU yang sama dengan tanggal pesanan berbeda akan tercatat sebagai batch terpisah.
+              </p>
 
               {/* Tambah Kategori Cepat */}
               <div className="flex gap-2">
