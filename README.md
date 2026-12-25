@@ -2,7 +2,7 @@
 
 Production Point of Sale (POS), inventory tracking, stock forecasting, and multi-device retail management system for **Mas Syarif — Toko Sembako Berkah Jaya** (Cikarang Selatan, Indonesia).
 
-- **Store Production Portal:** [https://sembako-smart.vercel.app](https://sembako-smart.vercel.app)
+- **Hosting / Deployment:** Dedicated PKM hosting URL *(to be configured separately)*
 - **Data Privacy:** All live store data (Owner `admin` account, confirmed Cashier Gmail accounts, product pricing, stock, and sales) is stored privately in **Neon Cloud PostgreSQL** and **Vercel Environment Variables** — never committed to Git.
 
 ---
@@ -41,8 +41,8 @@ Production Point of Sale (POS), inventory tracking, stock forecasting, and multi
 
 ### 1. Clone & Install Dependencies
 ```bash
-git clone https://github.com/lyeiz/Sembako-Smart.git
-cd Sembako-Smart
+git clone https://github.com/lyeiz/pkm-umb.git
+cd pkm-umb
 npm install
 ```
 
