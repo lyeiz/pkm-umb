@@ -121,16 +121,6 @@ SembakoSmart supports mobile access in two ways:
 
 ---
 
-## Team & Credits
-
-Developed as a real-world retail software delivery project for **Toko Sembako Berkah Jaya** (Owner: Mr. Syarif):
-
-- **Bayu Samudra B** ([@lyeiz](https://github.com/lyeiz)) — Project Manager & Full-Stack / Backend Lead
-- **Muhamad Viqi** ([@muhviqii](https://github.com/muhviqii)) — Front-End & Mobile App Developer
-- **Muhammad Hafiz Azvi** ([@muhammadhafizazvi-a11y](https://github.com/muhammadhafizazvi-a11y)) — UI/UX Designer
-
----
-
 ## License
 
 This project is built for real-world retail deployment and academic portfolio demonstration.
